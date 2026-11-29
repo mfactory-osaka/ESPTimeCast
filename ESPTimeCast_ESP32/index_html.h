@@ -2487,6 +2487,8 @@ const char index_html[] PROGMEM = R"rawliteral(
       let pendingFromVersion = null;
       let deviceIP = "";
       const safeRegex = /[^A-Z0-9 #&¥$|°@^~*=<>(){}!.:?,'_+%\/\[\]\\-]/g;
+      // Custom message only: also allow Latin-1/Latin Extended-A letters; the device folds them to ASCII
+      const messageSafeRegex = /[^\u00C0-\u017FA-Z0-9 #&¥$|°@^~*=<>(){}!.:?,'_+%\/\[\]\\-]/g;
       let originalHostname = "";
 
       // Show/Hide Password toggle
@@ -3102,7 +3104,7 @@ const char index_html[] PROGMEM = R"rawliteral(
         customMsgInput.value = customMsgInput.value
           .toUpperCase()
           .replace(/[\u2018\u2019\u02BC]/g, "'")
-          .replace(safeRegex, "")
+          .replace(messageSafeRegex, "")
           .replace(/\s+/g, " ")
           .trim()
           .substring(0, 120);
@@ -3859,7 +3861,7 @@ window.addEventListener("load", handleGeoRedirectResult);
         // Clean message
         let message = rawValue
           .replace(/[\u2018\u2019\u02BC]/g, "'")
-          .replace(safeRegex, "")
+          .replace(messageSafeRegex, "")
           .replace(/\s+/g, " ")
           .trim()
           .substring(0, 120);

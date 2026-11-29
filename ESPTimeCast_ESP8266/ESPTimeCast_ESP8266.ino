@@ -3488,6 +3488,33 @@ void handleCaptivePortal(AsyncWebServerRequest *request) {
   request->send(404, "text/plain", "Not found");
 }
 
+// Latin-1 single bytes (0xC0-0xFF) -> ASCII. Only hit on the message path,
+// where utf8ToLatin1() has already collapsed UTF-8 into single bytes.
+static const char *const LATIN1_TO_ASCII[64] = {
+  "A", "A", "A", "A", "A", "A", "AE", "C", "E", "E", "E", "E", "I", "I", "I", "I",  // C0-CF
+  "D", "N", "O", "O", "O", "O", "O", "", "O", "U", "U", "U", "U", "Y", "TH", "SS",  // D0-DF
+  "a", "a", "a", "a", "a", "a", "ae", "c", "e", "e", "e", "e", "i", "i", "i", "i",  // E0-EF
+  "d", "n", "o", "o", "o", "o", "o", "", "o", "u", "u", "u", "u", "y", "th", "y"    // F0-FF
+};
+
+static void latin1ToAscii(String &s) {
+  String out;
+  out.reserve(s.length());
+  for (unsigned int i = 0; i < s.length(); i++) {
+    uint8_t c = (uint8_t)s[i];
+    if (c >= 0xC0) {
+      // Followed by a continuation byte = leftover UTF-8 we don't know; leave it for the filter to drop
+      bool utf8Seq = (i + 1 < s.length()) && (((uint8_t)s[i + 1] & 0xC0) == 0x80);
+      if (!utf8Seq) {
+        out += LATIN1_TO_ASCII[c - 0xC0];
+        continue;
+      }
+    }
+    out += (char)c;
+  }
+  s = out;
+}
+
 String cleanTextForDisplay(String str) {
   // Serbian Cyrillic → Latin
   str.replace("а", "a");
@@ -3618,6 +3645,26 @@ String cleanTextForDisplay(String str) {
   str.replace("ž", "z");
   str.replace("ź", "z");
   str.replace("ż", "z");
+
+  // Turkish → ASCII (UTF-8, outside Latin-1)
+  str.replace("\xC4\xB1", "i");  // ı
+  str.replace("İ", "I");
+  str.replace("ş", "s");
+  str.replace("Ş", "S");
+  str.replace("Ğ", "G");
+  // Latin-1 single bytes (message path, after utf8ToLatin1)
+  str.replace("\xE7", "c");  // ç
+  str.replace("\xF6", "o");  // ö
+  str.replace("\xFC", "u");  // ü
+  str.replace("\xC7", "C");  // Ç
+  str.replace("\xD6", "O");  // Ö
+  str.replace("\xDC", "U");  // Ü
+  // UTF-8 versions (weather path)
+  str.replace("Ç", "C");
+  str.replace("Ö", "O");
+  str.replace("Ü", "U");
+
+  latin1ToAscii(str);
 
   str.toUpperCase();
 
@@ -4798,6 +4845,10 @@ void executeAction(const String &action, const String &value) {
       Serial.println(F("[ACTION] next_mode ignored: Alarm is active."));
       return;
     }
+    if (timerActive) {
+      Serial.println(F("[ACTION] next_mode ignored: Timer is active."));
+      return;
+    }
     int modeBeforeAdvance = displayMode;
     advanceDisplayMode(true);
     if (displayMode == modeBeforeAdvance) {
@@ -4808,6 +4859,10 @@ void executeAction(const String &action, const String &value) {
       pendingModeShiftOut = true;
     }
   } else if (action == "prev_mode") {
+    if (timerActive) {
+      Serial.println(F("[ACTION] prev_mode ignored: Timer is active."));
+      return;
+    }
     previousDisplayMode(true);
 
   } else if (action == "brightness") {

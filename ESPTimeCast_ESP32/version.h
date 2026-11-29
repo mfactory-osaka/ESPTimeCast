@@ -10,7 +10,7 @@ See LICENSE.txt for full terms.
 */
 
 #pragma once
-#define FIRMWARE_VERSION "2.2.5"
+#define FIRMWARE_VERSION "2.2.6"
 
 // Auto-detect the specific chip family
 #if defined(WIFI_TX_POWER_CAP)
